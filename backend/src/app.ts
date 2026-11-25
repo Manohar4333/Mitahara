@@ -81,7 +81,7 @@ export const createApp = (): Application => {
   app.use('/api', apiLimiter);
 
   // Health Check
-  app.get('/health', (req: Request, res: Response) => {
+  app.get(['/health', '/api/health'], (req: Request, res: Response) => {
     res.status(200).json({
       success: true,
       status: 'healthy',
