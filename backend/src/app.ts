@@ -1,6 +1,10 @@
 
-import express, { Application, Request, Response } from 'express';
-import type { VercelRequest, VercelResponse } from '@vercel/node';
+import express, {
+  Application,
+  Request,
+  Response,
+  NextFunction,
+} from 'express';
 
 import cors from 'cors';
 import helmet from 'helmet';
@@ -22,10 +26,10 @@ import couponRoutes from './routes/couponRoutes.js';
 import userRoutes from './routes/userRoutes.js';
 import adminRoutes from './routes/adminRoutes.js';
 
-/**
- * Create the MITAHARA Express application.
- * This function is also used by server.ts for local development.
- */
+// ==========================================
+// CREATE EXPRESS APPLICATION
+// ==========================================
+
 export const createApp = (): Application => {
   const app: Application = express();
 
@@ -128,6 +132,22 @@ export const createApp = (): Application => {
   app.use('/api', apiLimiter);
 
   // ==========================================
+  // DATABASE CONNECTION MIDDLEWARE
+  // ==========================================
+
+  app.use(
+    (
+      _req: Request,
+      _res: Response,
+      next: NextFunction
+    ) => {
+      connectDB()
+        .then(() => next())
+        .catch(next);
+    }
+  );
+
+  // ==========================================
   // HEALTH CHECK
   // ==========================================
 
@@ -164,6 +184,20 @@ export const createApp = (): Application => {
   app.use('/api/v1/admin', adminRoutes);
 
   // ==========================================
+  // ROOT ROUTE
+  // ==========================================
+
+  app.get('/', (_req: Request, res: Response) => {
+    return res.status(200).json({
+      success: true,
+      message: 'Welcome to MITAHARA E-Commerce API',
+      version: 'v1',
+      health: '/health',
+      endpoints: '/api/v1',
+    });
+  });
+
+  // ==========================================
   // 404 HANDLER
   // ==========================================
 
@@ -184,45 +218,9 @@ export const createApp = (): Application => {
 };
 
 // ==========================================
-// EXPRESS APPLICATION
+// EXPRESS APPLICATION EXPORT FOR VERCEL
 // ==========================================
 
 const app = createApp();
 
-// ==========================================
-// VERCEL SERVERLESS HANDLER
-// ==========================================
-
-/**
- * Vercel invokes this function for incoming HTTP requests.
- *
- * MongoDB connection is reused across warm function instances
- * through the connectionPromise in db.ts.
- *
- * Socket.IO is intentionally not initialized here.
- */
-export default async function handler(
-  req: VercelRequest,
-  res: VercelResponse
-): Promise<void> {
-  try {
-    // Ensure MongoDB is connected before handling API requests.
-    await connectDB();
-
-    // Pass the request to Express.
-    app(
-      req as unknown as Request,
-      res as unknown as Response
-    );
-
-  } catch (error) {
-    console.error('MITAHARA Vercel function error:', error);
-
-    if (!res.headersSent) {
-      res.status(500).json({
-        success: false,
-        message: 'Internal server error',
-      });
-    }
-  }
-}
+export default app;
